@@ -203,6 +203,15 @@ textarea{resize:vertical;min-height:64px}
 /* トースト */
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;max-width:90vw}
 
+/* 今日のタイマー */
+.tm-card .lab{font-size:13px;font-weight:700;color:var(--sub);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chip{min-height:44px;min-width:56px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--sub);font-weight:700;font-size:14px}
+.chip[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.tm-row{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.tm-row .unit{color:var(--sub);font-size:14px}
+.tm-card select{width:100%}
+.btn:disabled{opacity:.45;pointer-events:none}
 .loading{text-align:center;color:var(--sub);padding:80px 0}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes up{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
@@ -262,6 +271,7 @@ const S = {
   profile: null, days: {}, tab: 'today',
   calMonth: todayStr().slice(0, 7), calSel: null,
   save: 'saved', ready: false,
+  tm: { min: 5, target: null },   // 今日のタイマーの入力(target: null=自動で次の薬 / ''=記録しない / 薬のキー)
 };
 let remindShown = new Set();   // 音を鳴らしたリマインド
 let overdueKey = '';
@@ -415,11 +425,30 @@ function viewToday() {
     <div><div class="t1">${total === 0 ? (p0.meds.length ? '今日の薬はありません' : '薬を追加してください') : all ? '今日の薬はぜんぶ飲みました' : `あと ${total - done} つ`}</div>
     <div class="t2">${all || total === 0 ? dateLabel(t) : next ? `次は ${next.time} の ${esc(next.name)}` : ''}</div></div></div>`;
   return `${head(dateLabel(t))}${remind}${prog}
+    ${timerSetup()}
     <div class="section-title">決まった時間の薬</div>
     ${items.length ? `<div class="list">${items.map((it) => medCard(it, t)).join('')}</div>` : '<div class="empty">まだ薬が登録されていません。<br>「薬の設定」で、飲んでいる薬を追加してください。<div style="margin-top:12px"><button class="btn" data-act="tab" data-v="set">薬の設定をひらく</button></div></div>'}
     <div class="section-title">臨時の薬</div>
     ${extrasList(t)}
     <div style="margin-top:12px"><button class="btn ghost block" data-act="addextra" data-d="${t}">＋ 臨時の服用を記録</button></div>`;
+}
+
+function timerSetup() {
+  const t = todayStr(), taken = getDay(t).taken;
+  const opts = itemsFor(t).filter((it) => !itemDone(it, taken));
+  const ids = opts.map((o) => o.keys.join(','));
+  if (S.tm.target === null || (S.tm.target && !ids.includes(S.tm.target))) S.tm.target = ids[0] || null;   // 薬がまだ無いときは null のまま
+  const running = !!(T && !T.finished);
+  return `<div class="section-title">タイマー</div>
+    <div class="card tm-card">
+      <div class="lab">時間</div>
+      <div class="chips">${[1, 3, 5, 10, 30].map((n) => `<button class="chip" data-act="tmchip" data-v="${n}" aria-pressed="${S.tm.min === n}">${n}分</button>`).join('')}</div>
+      <div class="tm-row"><input type="number" id="tmmin" data-tm="min" min="0.5" max="180" step="0.5" inputmode="decimal" value="${S.tm.min}" aria-label="タイマーの分数"><span class="unit">分</span></div>
+      <div class="field"><label class="lab" for="tmtarget" style="display:block">時間になったら「飲んだ」に記録する薬</label>
+        <select id="tmtarget" data-tm="target"><option value="" ${S.tm.target === '' || S.tm.target === null ? 'selected' : ''}>記録しない</option>${opts.map((o, i) => `<option value="${esc(ids[i])}" ${S.tm.target === ids[i] ? 'selected' : ''}>${o.time} ${esc(o.name)}</option>`).join('')}</select></div>
+      <button class="btn block" data-act="tmstart" ${running ? 'disabled' : ''}>${running ? 'タイマー実行中(画面の下)' : 'スタート'}</button>
+      <p class="small-note">時間になると音が鳴り、選んだ薬が自動で記録されます。アプリを閉じていたときは、開き直したときに記録されます。</p>
+    </div>`;
 }
 
 function dayStatus(date) {
@@ -571,6 +600,22 @@ function startTimer() {
   T = { start: Date.now(), steps: steps.map((s) => ({ label: s.label, min: s.min })), finished: false };
   lastIdx = 0; persistTimer(); acquireWake(); runTick(); renderTimer();
 }
+function startCustomTimer(min, keys, date) {
+  if (T && !T.finished) { toast('いまタイマーが動いています'); return; }
+  ensureAudio();
+  const name = keys.map(medName).filter(Boolean).join('・');
+  T = { start: Date.now(), steps: [{ label: name || 'タイマー', min }], finished: false, custom: true, recorded: false, record: keys.length ? { date, keys, name } : null };
+  lastIdx = 0; persistTimer(); acquireWake(); runTick(); renderTimer();
+}
+// 時間になったら、終わった時刻で「飲んだ」を記録する(アプリを閉じていた場合は開き直したときに)
+function applyRecord() {
+  if (!T || !T.record || T.recorded) return;
+  const r = T.record, end = new Date(T.start + T.steps.reduce((a, x) => a + x.min * 60000, 0));
+  const at = ymd(end) === r.date ? `${r.date}T${pad(end.getHours())}:${pad(end.getMinutes())}` : `${r.date}T23:59`;
+  take(r.keys, r.date, at);
+  T.recorded = true; persistTimer();
+  if (S.ready) { toast(`「${r.name}」を記録しました`); if (S.tab !== 'set') render(); }
+}
 function stopTimer() { T = null; persistTimer(); releaseWake(); clearInterval(tickId); tickId = 0; renderTimer(); }
 async function acquireWake() { try { if ('wakeLock' in navigator && !wake && T && !T.finished) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch { /* 非対応でも続ける */ } }
 function releaseWake() { try { wake?.release(); } catch { /* なし */ } wake = null; }
@@ -589,7 +634,10 @@ function runTick() {
   if (!tickId) tickId = setInterval(runTick, 250);
   const c = timerCalc();
   if (c.done) {
-    if (!T.finished) { T.finished = true; persistTimer(); releaseWake(); beep(3, 1040); renderTimer(); }
+    if (!T.finished) { T.finished = true; persistTimer(); releaseWake(); beep(3, 1040); }
+    applyRecord();
+    renderTimer();
+    clearInterval(tickId); tickId = 0;
     return;
   }
   if (c.idx !== lastIdx) { if (lastIdx >= 0 && lastIdx < c.idx) beep(1); lastIdx = c.idx; renderTimer(); return; }
@@ -604,10 +652,10 @@ function renderTimer() {
   const c = T.finished ? { idx: T.steps.length, rem: 0, len: 1 } : timerCalc();
   const fin = c.idx >= T.steps.length, step = T.steps[c.idx];
   const frac = fin ? 1 : 1 - c.rem / c.len;
-  box.innerHTML = `<div class="tcard" role="timer" aria-label="舌下タイマー">
+  box.innerHTML = `<div class="tcard" role="timer" aria-label="タイマー">
     <div class="tmain"><div class="tring">${ringSvg(frac).replace('class="fg"', 'class="fg" id="tfg"')}<div class="tm" id="tm">${fin ? '0:00' : mmss(c.rem)}</div></div>
-    <div class="tname" aria-live="polite">${fin ? 'おわり。飲み物を飲んでOK' : esc(step.label)}</div></div>
-    <ol class="tsteps">${T.steps.map((s, i) => `<li class="${i < c.idx ? 'past' : i === c.idx ? 'now' : ''}"><span>${i + 1}.</span><span>${esc(s.label)}</span><span class="mono">${s.min}分</span></li>`).join('')}</ol>
+    <div class="tname" aria-live="polite">${fin ? (T.custom ? (T.record ? `時間になりました。「${esc(T.record.name)}」を記録しました` : '時間になりました') : 'おわり。飲み物を飲んでOK') : esc(step.label)}</div></div>
+    ${T.custom ? '' : `<ol class="tsteps">${T.steps.map((s, i) => `<li class="${i < c.idx ? 'past' : i === c.idx ? 'now' : ''}"><span>${i + 1}.</span><span>${esc(s.label)}</span><span class="mono">${s.min}分</span></li>`).join('')}</ol>`}
     <button class="btn" data-act="stoptimer">${fin ? 'とじる' : '中止する'}</button></div>`;
 }
 document.addEventListener('visibilitychange', () => {
@@ -625,13 +673,13 @@ function checkOverdue() {
 setInterval(checkOverdue, 30000);
 
 /* ========== 操作 ========== */
-function take(keys, date) {
+function take(keys, date, at) {
   const d = ensureDay(date), today = date === todayStr();
   const items = itemsFor(date);
   keys.forEach((k) => {
     if (d.taken[k]) return;
     const it = items.find((x) => x.keys.includes(k));
-    d.taken[k] = { at: today ? nowAt() : `${date}T${it ? it.time : '00:00'}`, name: medName(k) };
+    d.taken[k] = { at: at || (today ? nowAt() : `${date}T${it ? it.time : '00:00'}`), name: medName(k) };
   });
   saveDay(date);
 }
@@ -664,7 +712,14 @@ document.addEventListener('click', (e) => {
     case 'stepup': move(p.steps, i, i - 1); saveProfile(); render(); return;
     case 'stepdown': move(p.steps, i, i + 1); saveProfile(); render(); return;
     case 'deltemp': if (confirm(`「${p.temps[i].name}」を削除しますか?`)) { p.temps.splice(i, 1); saveProfile(); render(); } return;
-    case 'stoptimer': stopTimer(); return;
+    case 'stoptimer': stopTimer(); render(); return;
+    case 'tmchip': S.tm.min = Number(b.dataset.v); render(); return;
+    case 'tmstart': {
+      const v = parseFloat($('#tmmin')?.value);
+      if (!(v >= 0.5 && v <= 180)) { toast('時間は0.5〜180分で入れてください'); return; }
+      S.tm.min = v;
+      startCustomTimer(v, S.tm.target ? S.tm.target.split(',') : [], todayStr()); render(); return;
+    }
     case 'testsound': ensureAudio(); beep(1); setTimeout(() => beep(3, 1040), 900); return;
     case 'export': exportBackup(); return;
     case 'import': $('#impfile').click(); return;
@@ -678,12 +733,17 @@ document.addEventListener('input', (e) => {
   if (t.dataset.f === 'name') { p.meds[Number(t.dataset.i)].name = t.value; persist(); }
   else if (t.dataset.f === 'time' && t.value) { p.meds[Number(t.dataset.i)].time = t.value; persist(); }
   else if (t.dataset.s === 'label') { p.steps[Number(t.dataset.i)].label = t.value; persist(); }
+  else if (t.dataset.tm === 'min') {
+    const v = parseFloat(t.value); if (v > 0) S.tm.min = v;
+    document.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(Number(c.dataset.v) === S.tm.min)));
+  }
 });
 // アプリを閉じる・切り替えるときにも、念のためもう一度保存
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && S.ready) persist(); });
 window.addEventListener('pagehide', () => { if (S.ready) persist(); });
 document.addEventListener('change', (e) => {
   const t = e.target, p = S.profile; if (!p) return;
+  if (t.dataset.tm === 'target') { S.tm.target = t.value; return; }
   if (t.dataset.f) {
     const m = p.meds[Number(t.dataset.i)], f = t.dataset.f;
     m[f] = f === 'active' ? t.checked : t.value;
