@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="theme-color" content="#c9456f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="からだログ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>からだログ</title>
+<style>
+:root{
+  --bg:#fff8fa; --card:#ffffff; --text:#33222a; --sub:#85707a; --line:#f0dce3;
+  --accent:#c9456f; --accent-ink:#fff; --accent-soft:#fdebf1; --accent-deep:#a02f55;
+  --rose:201,69,111; --warn:#d9731a; --warn-soft:#fff0e0; --ok:#2f9e6b; --ok-soft:#e3f6ec;
+  --shadow:0 1px 2px rgba(120,40,70,.06),0 4px 14px rgba(120,40,70,.06);
+  --font:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  --mono:ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#1a1216; --card:#251a20; --text:#f6eaef; --sub:#b49aa5; --line:#3f2c35;
+  --accent:#ee7a9f; --accent-ink:#2a0f1a; --accent-soft:#3a2029; --accent-deep:#ffb3cb;
+  --rose:238,122,159; --warn:#fb923c; --warn-soft:#3a2614; --ok:#4cc38a; --ok-soft:#173326;
+  --shadow:0 1px 2px rgba(0,0,0,.3);
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.5;padding-top:env(safe-area-inset-top)}
+body.cover #app,body.cover #tabs{visibility:hidden}
+.wrap{max-width:520px;margin:0 auto;padding:12px 16px calc(96px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;padding:8px 0 12px}
+h1{font-size:22px;margin:0;font-weight:700}
+h2{font-size:16px;margin:0 0 10px;font-weight:700}
+.status{font-size:12px;color:var(--sub)} .status.bad{color:var(--warn);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.sub{color:var(--sub);font-size:13px} .mono{font-family:var(--mono)}
+.big{font-size:34px;font-weight:700;line-height:1.1}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+input,textarea,select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:76px;resize:vertical}
+label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+button{font:inherit;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 16px;cursor:pointer}
+button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button.dng{color:var(--warn);border-color:var(--warn)}
+button.lnk{border:0;background:none;color:var(--accent-deep);min-height:44px;padding:0 6px}
+button.blk{width:100%}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.stat div{background:var(--accent-soft);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font-size:20px}
+.note{background:var(--warn-soft);color:var(--text);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+.ok{background:var(--ok-soft)}
+.fine{font-size:12px;color:var(--sub);margin-top:10px}
+#tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+#tabs .in{display:flex;width:100%;max-width:520px}
+#tabs button{flex:1;border:0;border-radius:0;background:none;min-height:56px;font-size:12px;color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#tabs button.on{color:var(--accent-deep);font-weight:700}
+#tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-h b{font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dow{text-align:center;font-size:11px;color:var(--sub)}
+.cell{aspect-ratio:1;min-height:44px;border-radius:50%;padding:0;border:2px solid transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;background:none;position:relative}
+.cell.e{visibility:hidden}
+.cell.today{border-color:var(--text)}
+.cell.pred{border:2px dashed rgba(var(--rose),.7)}
+.cell.lv1{background:rgba(var(--rose),.18)} .cell.lv2{background:rgba(var(--rose),.38)}
+.cell.lv3{background:rgba(var(--rose),.6)} .cell.lv4{background:rgba(var(--rose),.8)}
+.cell.lv5{background:rgb(var(--rose));color:#fff}
+.cell.lv4{color:#fff}
+.cell.irr::after{content:"";position:absolute;right:3px;top:3px;width:10px;height:10px;background:var(--warn);transform:rotate(45deg);border-radius:2px}
+.cell.pain::before{content:"";position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--sub)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:3px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:56px;padding:0 8px;font-size:14px}
+.seg button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.seg.irr button.on{background:var(--warn);border-color:var(--warn);color:#fff}
+.sheet-bg{position:fixed;inset:0;background:rgba(20,8,14,.5);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.memo{white-space:pre-wrap;font-size:14px;line-height:1.7;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;word-break:break-word}
+.list{margin:0;padding:0;list-style:none}
+.list li{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.list li:last-child{border-bottom:0}
+svg.chart{width:100%;height:auto;display:block}
+svg.chart .ln{stroke:var(--accent);fill:none;stroke-width:2}
+svg.chart .pt{fill:var(--accent)}
+svg.chart .gl{stroke:var(--ok);stroke-dasharray:4 4;stroke-width:1.5}
+svg.chart text{fill:var(--sub);font-size:10px}
+#lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+#lock.on{display:flex}
+.dots{display:flex;gap:12px;margin:18px 0}
+.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--accent)}
+.dots i.f{background:var(--accent)}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px}
+.pad button{height:64px;border-radius:50%;font-size:24px;padding:0}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .2s ease-out}@keyframes up{from{transform:translateY(30px);opacity:.5}}}
+</style>
+</head>
+<body>
+<div id="app" class="wrap"></div>
+<nav id="tabs"><div class="in"></div></nav>
+<div id="sheet"></div>
+<div id="lock"></div>
+
+<script>
+'use strict';
+// ===== 保存(この端末の localStorage だけ。外には送らない) =====
+const KEY = 'kd_data', LOCK = 'kd_lock';
+const blank = () => ({ v: 1, profile: { height: null, goal: null, goalDate: null, nextOverride: null, questions: '', lastExport: null }, weights: {}, days: {} });
+function norm(d) {
+  const b = blank();
+  return { v: 1, profile: Object.assign(b.profile, (d && d.profile) || {}), weights: (d && d.weights) || {}, days: (d && d.days) || {} };
+}
+let S;
+try { S = norm(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { S = norm(null); }
+let saveOK = true;
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); saveOK = true; } catch (e) { saveOK = false; }
+  const el = document.getElementById('st'); if (el) { el.textContent = saveOK ? '保存済み' : '保存できていません'; el.className = 'status' + (saveOK ? '' : ' bad'); }
+}
+
+// ===== 日付 =====
+const pad = (n) => String(n).padStart(2, '0');
+const ds = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const pd = (s) => { const [a, b, c] = s.split('-').map(Number); return new Date(a, b - 1, c, 12); };
+const today = () => ds(new Date());
+const addDays = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ds(d); };
+const diff = (a, b) => Math.round((pd(a) - pd(b)) / 864e5);
+const fmt = (s) => { const d = pd(s); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
+const fmtW = (s) => fmt(s) + '(' + '日月火水木金土'[pd(s).getDay()] + ')';
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LV = ['なし', '点状', '少なめ', 'ふつう', '多い', 'とても多い'];
+const LVHELP = ['', '下着に少しつく程度', 'ナプキンが少し汚れる', 'ふつうの月経の量', '夜用でも不安/塊がある', '1〜2時間でナプキン交換'];
+const PAIN = ['なし', '軽い', 'つらい', '動けない'];
+const KIND = { period: '生理', irregular: '不正出血' };
+const num = (v) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
+
+// ===== 体重の計算(すべて端末の中) =====
+const wList = () => Object.keys(S.weights).sort().map((d) => [d, S.weights[d]]);
+function slopePerWeek() {
+  const t = today();
+  const pts = wList().filter(([d]) => diff(t, d) >= 0 && diff(t, d) <= 28).map(([d, w]) => [diff(d, t), w]);
+  if (pts.length < 3 || pts[pts.length - 1][0] - pts[0][0] < 7) return null;
+  const n = pts.length, mx = pts.reduce((a, p) => a + p[0], 0) / n, my = pts.reduce((a, p) => a + p[1], 0) / n;
+  let nu = 0, de = 0; pts.forEach((p) => { nu += (p[0] - mx) * (p[1] - my); de += (p[0] - mx) ** 2; });
+  return de ? (nu / de) * 7 : null;
+}
+function goalHtml() {
+  const L = wList(), p = S.profile;
+  if (!L.length) return '<p class="sub">体重を1回記録すると、ここに計算が出ます。</p>';
+  const [ld, cur] = L[L.length - 1];
+  let h = '<div class="stat"><div><span class="sub">いまの体重(' + fmt(ld) + ')</span><b>' + cur.toFixed(1) + ' kg</b></div>';
+  if (p.goal) h += '<div><span class="sub">目標まで</span><b>' + (cur <= p.goal ? '達成!' : 'あと ' + (cur - p.goal).toFixed(1) + ' kg') + '</b></div>';
+  h += '</div>';
+  if (p.height) { const bmi = cur / ((p.height / 100) ** 2); h += '<p class="sub">BMI ' + bmi.toFixed(1) + '</p>'; }
+  if (!p.goal) return h + '<p class="sub">下で目標の体重を入れてください。</p>';
+  const rem = cur - p.goal;
+  if (rem <= 0) return h + '<div class="note ok">目標の体重に届いています。</div>';
+  const t = today(), sl = slopePerWeek();
+  const safeWk = cur * 0.005; // 体重の0.5%/週 = 無理の少ないめやす
+  const safeDate = addDays(t, Math.ceil((rem / safeWk) * 7));
+  if (p.goalDate) {
+    const days = diff(p.goalDate, t);
+    if (days <= 0) h += '<div class="note">目標の日付を過ぎています。日付を決め直しましょう。</div>';
+    else {
+      const perWeek = rem / (days / 7), perDay = rem / days;
+      h += '<div class="stat"><div><span class="sub">期限まで</span><b>' + days + ' 日</b></div><div><span class="sub">1週間に</span><b>' + perWeek.toFixed(2) + ' kg</b></div>' +
+        '<div><span class="sub">1日あたり(めやす)</span><b>約 ' + Math.round(perDay * 7700) + ' kcal</b><span class="sub">食事+運動で減らす分</span></div></div>';
+      if (perWeek > cur * 0.01) h += '<div class="note">ペースが速めです(体重の1%/週より多い)。無理のないめやすは <b>' + fmt(safeDate) + 'ごろ</b>。期限をのばすのも手です。</div>';
+      else h += '<div class="note ok">無理の少ないペースです。</div>';
+    }
+  } else h += '<p class="sub">日付を入れると、1週間・1日あたりの目安が出ます。<br>無理の少ないめやす(0.5%/週)なら <b>' + fmt(safeDate) + 'ごろ</b>。</p>';
+  if (sl !== null) {
+    if (sl < -0.02) h += '<p class="sub">いまのペース(直近4週間): ' + sl.toFixed(2) + ' kg/週 → このままだと <b>' + fmt(addDays(t, Math.ceil((rem / -sl) * 7))) + 'ごろ</b>に到達。</p>';
+    else h += '<p class="sub">直近4週間は、ほぼ横ばいか増えています(' + (sl > 0 ? '+' : '') + sl.toFixed(2) + ' kg/週)。</p>';
+  } else h += '<p class="sub">記録がたまると(1週間以上・3回以上)、いまのペースからの予測も出ます。</p>';
+  return h + '<p class="fine">1kg ≒ 7,700kcal で計算した、ざっくりの目安です。体重は生理周期でも1〜2kg動きます。医療の助言ではありません。</p>';
+}
+function chartSvg() {
+  const t = today(), L = wList().filter(([d]) => diff(t, d) <= 90);
+  if (L.length < 2) return '<p class="sub">2回以上記録するとグラフが出ます。</p>';
+  const W = 320, H = 150, px = 30, py = 14, p = S.profile;
+  const ws = L.map((x) => x[1]); if (p.goal) ws.push(p.goal);
+  let lo = Math.min(...ws) - 0.5, hi = Math.max(...ws) + 0.5;
+  const d0 = diff(L[0][0], t), X = (d) => px + ((diff(d, t) - d0) / Math.max(1, -d0)) * (W - px - 8), Y = (w) => py + (1 - (w - lo) / (hi - lo)) * (H - py * 2);
+  let s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="体重のグラフ">';
+  s += '<text x="2" y="' + (py + 3) + '">' + hi.toFixed(1) + '</text><text x="2" y="' + (H - py + 3) + '">' + lo.toFixed(1) + '</text>';
+  if (p.goal) s += '<line class="gl" x1="' + px + '" x2="' + (W - 8) + '" y1="' + Y(p.goal) + '" y2="' + Y(p.goal) + '"/><text x="' + (W - 60) + '" y="' + (Y(p.goal) - 4) + '">目標 ' + p.goal + '</text>';
+  s += '<polyline class="ln" points="' + L.map(([d, w]) => X(d).toFixed(1) + ',' + Y(w).toFixed(1)).join(' ') + '"/>';
+  L.forEach(([d, w]) => { s += '<circle class="pt" r="3" cx="' + X(d).toFixed(1) + '" cy="' + Y(w).toFixed(1) + '"/>'; });
+  s += '<text x="' + px + '" y="' + (H - 1) + '">' + fmt(L[0][0]) + '</text><text x="' + (W - 40) + '" y="' + (H - 1) + '">' + fmt(L[L.length - 1][0]) + '</text></svg>';
+  return s;
+}
+
+// ===== 生理の計算 =====
+function clusters(kind, gap) {
+  const keys = Object.keys(S.days).filter((d) => S.days[d].kind === kind && S.days[d].level > 0).sort(), out = [];
+  keys.forEach((d) => { const l = out[out.length - 1]; if (l && diff(d, l.end) <= gap) { l.end = d; l.days.push(d); } else out.push({ start: d, end: d, days: [d] }); });
+  out.forEach((c) => {
+    c.len = diff(c.end, c.start) + 1;
+    c.max = Math.max(...c.days.map((d) => S.days[d].level));
+    c.pads = c.days.reduce((a, d) => a + (S.days[d].pads || 0), 0);
+    c.clots = c.days.some((d) => S.days[d].clots);
+    c.pain = Math.max(...c.days.map((d) => S.days[d].pain || 0));
+    c.memo = c.days.map((d) => S.days[d].memo).filter(Boolean).join(' / ');
+  });
+  return out;
+}
+const periods = () => clusters('period', 3);
+function cycleStats(P) {
+  const cyc = []; for (let i = 1; i < P.length; i++) { const c = diff(P[i].start, P[i - 1].start); if (c >= 15 && c <= 90) cyc.push(c); }
+  const rec = cyc.slice(-6);
+  return { all: cyc, avg: rec.length ? Math.round(rec.reduce((a, b) => a + b, 0) / rec.length) : null, min: rec.length ? Math.min(...rec) : null, max: rec.length ? Math.max(...rec) : null, n: rec.length };
+}
+function predict() {
+  const P = periods(); if (!P.length) return null;
+  const st = cycleStats(P), last = P[P.length - 1], ov = S.profile.nextOverride;
+  let next = null, manual = false;
+  if (ov && ov > last.start) { next = ov; manual = true; } else if (st.avg) next = addDays(last.start, st.avg);
+  const len = Math.round(P.reduce((a, p) => a + p.len, 0) / P.length) || 5;
+  return { P, st, last, next, manual, len };
+}
+
+// ===== 画面 =====
+let tab = 'home', cal = (() => { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth() }; })(), visitMonths = 6;
+const TABS = [
+  ['home', '体重', '<svg viewBox="0 0 24 24"><path d="M4 20h16M7 20V10m5 10V4m5 16v-7"/></svg>'],
+  ['period', '生理', '<svg viewBox="0 0 24 24"><path d="M12 3c-3.5 4.7-5.5 7.4-5.5 10.4a5.5 5.5 0 0 0 11 0C17.5 10.400 15.500 7.700 12 3z"/></svg>'],
+  ['visit', '受診メモ', '<svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7zM14 3v5h5M10 13h6M10 17h6"/></svg>'],
+  ['set', '設定', '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.600 5.600l2.100 2.100m8.600 8.600 2.100 2.100m0-12.800-2.100 2.100M7.700 16.300l-2.100 2.100"/></svg>'],
+];
+function render() {
+  document.querySelector('#tabs .in').innerHTML = TABS.map((t) => '<button data-a="tab" data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[2] + t[1] + '</button>').join('');
+  const titles = { home: '体重', period: '生理', visit: '受診メモ', set: '設定' };
+  const body = { home: viewHome, period: viewPeriod, visit: viewVisit, set: viewSet }[tab]();
+  document.getElementById('app').innerHTML = '<header><h1>' + titles[tab] + '</h1><span id="st" class="status' + (saveOK ? '' : ' bad') + '">' + (saveOK ? '保存済み' : '保存できていません') + '</span></header>' + body;
+}
+function viewHome() {
+  const p = S.profile, L = wList().slice(-7).reverse();
+  return '<div class="card"><h2>体重を記録</h2><div class="row"><div class="grow"><input id="wd" type="date" value="' + today() + '"></div><div class="grow"><input id="wv" type="number" inputmode="decimal" step="0.1" min="20" max="300" placeholder="例 55.0"></div></div>' +
+    '<button class="pri blk" style="margin-top:10px" data-a="addw">記録する</button></div>' +
+    '<div class="card"><h2>目標まで</h2>' + goalHtml() + '<details' + (p.goal ? '' : ' open') + '><summary>目標を設定・変更</summary>' +
+    '<label>目標の体重(kg)</label><input id="gw" type="number" inputmode="decimal" step="0.1" value="' + (p.goal || '') + '">' +
+    '<label>いつまでに(任意)</label><input id="gd" type="date" value="' + (p.goalDate || '') + '">' +
+    '<label>身長 cm(任意・BMI用)</label><input id="gh" type="number" inputmode="decimal" step="0.1" value="' + (p.height || '') + '">' +
+    '<button class="pri blk" style="margin-top:12px" data-a="savegoal">保存</button></details></div>' +
+    '<div class="card"><h2>推移(直近90日)</h2>' + chartSvg() + '</div>' +
+    (L.length ? '<div class="card"><h2>最近の記録</h2><ul class="list">' + L.map(([d, w]) => '<li><span>' + fmtW(d) + '</span><span><b class="mono">' + w.toFixed(1) + '</b> kg <button class="lnk" data-a="delw" data-d="' + d + '" aria-label="削除">削除</button></span></li>').join('') + '</ul></div>' : '');
+}
+function viewPeriod() {
+  const pr = predict(), t = today();
+  let s = '<div class="card">';
+  if (!pr) s += '<h2>はじめに</h2><p class="sub">生理が始まった日から記録すると、周期と次の予定日が出ます。</p>';
+  else {
+    const inP = diff(t, pr.last.end) <= 1 && diff(t, pr.last.start) >= 0;
+    if (inP) s += '<div class="sub">いま</div><div class="big">生理 ' + (diff(t, pr.last.start) + 1) + '日目</div>';
+    else if (pr.next) {
+      const d = diff(pr.next, t);
+      s += '<div class="sub">次の生理の予定' + (pr.manual ? '(手入力)' : '') + '</div><div class="big">' + fmtW(pr.next) + '</div><div class="sub">' + (d > 0 ? 'あと ' + d + ' 日' : d === 0 ? '今日です' : '予定日から ' + (-d) + ' 日たっています') + '</div>';
+      if (!pr.manual && pr.st.n >= 2 && pr.st.min !== pr.st.max) s += '<div class="sub">ばらつき: ' + fmt(addDays(pr.last.start, pr.st.min)) + '〜' + fmt(addDays(pr.last.start, pr.st.max)) + '</div>';
+    } else s += '<div class="sub">周期は、生理が2回記録されると出ます。</div>';
+    if (pr.st.avg) s += '<div class="sub" style="margin-top:6px">平均の周期 ' + pr.st.avg + '日(直近' + pr.st.n + '回) / 平均 ' + pr.len + '日間</div>';
+  }
+  s += '<div class="row" style="margin-top:12px"><button class="pri grow" data-a="day" data-d="' + t + '">今日の出血を記録</button></div>' +
+    '<details><summary>予定日を自分で入れる</summary><div class="row"><div class="grow"><input id="nx" type="date" value="' + (S.profile.nextOverride || '') + '"></div><button data-a="setnx">保存</button><button class="lnk" data-a="clrnx">消す</button></div><p class="fine">次の生理が始まると、手入力の予定日は自動で使われなくなります。</p></details></div>';
+  // カレンダー
+  const first = new Date(cal.y, cal.m, 1), nd = new Date(cal.y, cal.m + 1, 0).getDate(), predSet = new Set();
+  if (pr && pr.next) for (let i = 0; i < pr.len; i++) predSet.add(addDays(pr.next, i));
+  let g = '<div class="grid">' + [...'日月火水木金土'].map((c) => '<div class="dow">' + c + '</div>').join('') ;
+  for (let i = 0; i < first.getDay(); i++) g += '<button class="cell e" tabindex="-1" aria-hidden="true"></button>';
+  for (let d = 1; d <= nd; d++) {
+    const k = cal.y + '-' + pad(cal.m + 1) + '-' + pad(d), r = S.days[k], c = ['cell'];
+    if (k === t) c.push('today'); if (predSet.has(k) && !(r && r.level > 0)) c.push('pred');
+    if (r) { if (r.level > 0) c.push(r.kind === 'irregular' ? 'irr' : 'lv' + r.level); if (r.kind === 'irregular' && r.level > 0) c.push('lv' + r.level); if (r.pain > 0 && !(r.level > 0)) c.push('pain'); }
+    g += '<button class="' + c.join(' ') + '" data-a="day" data-d="' + k + '" aria-label="' + fmtW(k) + '">' + d + '</button>';
+  }
+  g += '</div>';
+  s += '<div class="card"><div class="cal-h"><button data-a="cprev" aria-label="前の月">‹</button><b>' + cal.y + '年' + (cal.m + 1) + '月</b><button data-a="cnext" aria-label="次の月">›</button></div>' + g +
+    '<div class="legend"><span><i style="background:rgba(var(--rose),.35)"></i>少ない</span><span><i style="background:rgb(var(--rose))"></i>多い</span><span><i style="background:var(--warn);border-radius:2px;transform:rotate(45deg)"></i>不正出血</span><span><i style="border:2px dashed rgba(var(--rose),.7)"></i>予定</span></div>' +
+    '<p class="fine">日付をタップすると記録・修正できます。</p></div>';
+  return s;
+}
+function summaryText(months) {
+  const t = today(), from = addDays(t, -Math.round(months * 30.4));
+  const P = periods(), all = predict(), Pin = P.filter((p) => p.end >= from);
+  const L = []; L.push('【受診メモ】' + fmtW(t) + ' 作成(直近' + months + 'か月)');
+  if (P.length) { const l = P[P.length - 1]; L.push('最終月経の開始日: ' + fmt(l.start) + '(' + diff(t, l.start) + '日前)'); } else L.push('最終月経の開始日: 記録なし');
+  const st = cycleStats(Pin);
+  if (st.all.length) L.push('月経周期: 平均 ' + Math.round(st.all.reduce((a, b) => a + b, 0) / st.all.length) + '日(' + Math.min(...st.all) + '〜' + Math.max(...st.all) + '日、' + st.all.length + '回)');
+  if (Pin.length) L.push('月経の日数: 平均 ' + (Pin.reduce((a, p) => a + p.len, 0) / Pin.length).toFixed(1) + '日(' + Math.min(...Pin.map((p) => p.len)) + '〜' + Math.max(...Pin.map((p) => p.len)) + '日)');
+  L.push(''); L.push('■ 月経の記録');
+  if (!Pin.length) L.push('記録なし');
+  Pin.forEach((p) => L.push('・' + fmt(p.start) + '〜' + fmt(p.end) + '(' + p.len + '日間) 最も多い日: ' + LV[p.max] + (p.pads ? ' / ナプキン計' + p.pads + '枚' : '') + (p.clots ? ' / 塊あり' : '') + (p.pain ? ' / 痛み: ' + PAIN[p.pain] : '') + (p.memo ? ' / ' + p.memo : '')));
+  L.push(''); L.push('■ 不正出血(月経以外の出血)');
+  const I = clusters('irregular', 1).filter((p) => p.end >= from);
+  if (!I.length) L.push('記録なし');
+  I.forEach((p) => L.push('・' + fmt(p.start) + (p.len > 1 ? '〜' + fmt(p.end) + '(' + p.len + '日間)' : '') + ' 量: ' + LV[p.max] + (p.pads ? ' / ナプキン計' + p.pads + '枚' : '') + (p.clots ? ' / 塊あり' : '') + (p.pain ? ' / 痛み: ' + PAIN[p.pain] : '') + (p.memo ? ' / ' + p.memo : '')));
+  const W = wList();
+  if (W.length) {
+    L.push(''); L.push('■ 体重');
+    const cur = W[W.length - 1], old = W.filter(([d]) => d >= from)[0];
+    L.push('最新: ' + cur[1].toFixed(1) + 'kg(' + fmt(cur[0]) + ')' + (old && old[0] !== cur[0] ? ' / ' + fmt(old[0]) + 'は' + old[1].toFixed(1) + 'kg(' + (cur[1] - old[1] > 0 ? '+' : '') + (cur[1] - old[1]).toFixed(1) + 'kg)' : ''));
+  }
+  if (S.profile.questions) { L.push(''); L.push('■ 聞きたいこと'); L.push(S.profile.questions); }
+  return L.join('\n');
+}
+function viewVisit() {
+  return '<div class="card"><h2>産婦人科で見せるまとめ</h2><div class="seg">' + [3, 6, 12].map((m) => '<button data-a="vm" data-m="' + m + '" class="' + (visitMonths === m ? 'on' : '') + '">' + m + 'か月</button>').join('') + '</div>' +
+    '<div class="memo" style="margin-top:12px" id="sum">' + esc(summaryText(visitMonths)) + '</div>' +
+    '<button class="pri blk" style="margin-top:10px" data-a="copy">コピーする</button><p class="fine">コピーはこの端末の中だけ。どこにも送られません。</p></div>' +
+    '<div class="card"><h2>聞きたいこと・気になること</h2><textarea id="qs" placeholder="例: 周期がばらつく、出血が長引く など">' + esc(S.profile.questions) + '</textarea><button class="blk" style="margin-top:10px" data-a="saveq">メモを保存</button></div>';
+}
+function viewSet() {
+  const hasLock = !!localStorage.getItem(LOCK), last = S.profile.lastExport;
+  return '<div class="card"><h2>見られないようにする</h2><p class="sub">記録はこの端末の中だけにあります。サーバーやクラウドには送りません。</p>' +
+    '<p class="sub">パスコード: <b>' + (hasLock ? 'オン' : 'オフ') + '</b>(6桁。開くたび、バックグラウンドから30秒以上たって戻ったときに聞きます)</p>' +
+    (hasLock ? '<div class="row"><button class="grow" data-a="lockset">パスコードを変更</button><button class="dng" data-a="lockoff">解除</button></div>' : '<button class="pri blk" data-a="lockset">パスコードを設定</button>') +
+    '<p class="fine">アプリの切り替え画面では、中身が見えないように隠します。パスコードは画面ロックで、記録そのものは暗号化していません。iPhone本体のロックも必ず設定してください。</p></div>' +
+    '<div class="card"><h2>バックアップ</h2><p class="sub">機種変更やSafariのデータ消去で記録が消えます。たまに書き出してください。' + (last ? '<br>最後に書き出した日: ' + fmt(last) : '') + '</p>' +
+    '<div class="row"><button class="grow" data-a="export">書き出す</button><button class="grow" data-a="import">読み込む</button></div><input id="imp" type="file" accept="application/json,.json" hidden>' +
+    '<p class="fine">書き出したファイルは自分だけで保管してください(GitHubなどに置かないこと)。</p></div>' +
+    '<div class="card"><h2>すべて消す</h2><p class="sub">この端末の記録を全部消します。元に戻せません。</p><button class="dng blk" data-a="wipe">すべて消去</button></div>';
+}
+
+// ===== 日ごとのシート =====
+let ed = null;
+function openDay(d) {
+  const r = S.days[d] || {};
+  ed = { d, kind: r.kind || 'period', level: r.level || 0, pads: r.pads || '', clots: !!r.clots, pain: r.pain || 0, memo: r.memo || '' };
+  drawSheet();
+}
+function readSheet() { const p = document.getElementById('ed_p'), m = document.getElementById('ed_m'); if (p) ed.pads = p.value; if (m) ed.memo = m.value; }
+function drawSheet() {
+  const seg = (arr, cur, act) => '<div class="seg">' + arr.map((l, i) => '<button data-a="' + act + '" data-i="' + i + '" class="' + (cur === i ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
+  document.getElementById('sheet').innerHTML = '<div class="sheet-bg" data-a="bg"><div class="sheet" role="dialog" aria-label="' + fmtW(ed.d) + 'の記録"><h2>' + fmtW(ed.d) + '</h2>' +
+    '<label>種類</label><div class="seg ' + (ed.kind === 'irregular' ? 'irr' : '') + '"><button data-a="ek" data-k="period" class="' + (ed.kind === 'period' ? 'on' : '') + '">生理</button><button data-a="ek" data-k="irregular" class="' + (ed.kind === 'irregular' ? 'on' : '') + '">不正出血(生理以外)</button></div>' +
+    '<label>血の量</label>' + seg(LV, ed.level, 'el') + '<p class="fine" style="margin:6px 0 0">' + (LVHELP[ed.level] || '出血なし') + '</p>' +
+    '<label>ナプキンの枚数(この日)</label><input id="ed_p" type="number" inputmode="numeric" min="0" max="40" value="' + esc(ed.pads) + '" placeholder="例 4">' +
+    '<label>レバーのような塊</label><div class="seg"><button data-a="ec" data-i="0" class="' + (!ed.clots ? 'on' : '') + '">なし</button><button data-a="ec" data-i="1" class="' + (ed.clots ? 'on' : '') + '">あり</button></div>' +
+    '<label>痛み</label>' + seg(PAIN, ed.pain, 'ep') +
+    '<label>メモ(症状・いつもと違うこと)</label><textarea id="ed_m" placeholder="例: 性交後に出血、腰が痛い">' + esc(ed.memo) + '</textarea>' +
+    '<div class="row" style="margin-top:14px"><button class="pri grow" data-a="esave">保存</button><button class="grow" data-a="eclose">閉じる</button></div>' +
+    (S.days[ed.d] ? '<button class="dng blk" style="margin-top:10px" data-a="edel">この日の記録を消す</button>' : '') + '</div></div>';
+}
+function closeSheet() { document.getElementById('sheet').innerHTML = ''; ed = null; }
+
+// ===== 操作 =====
+function act(a, b, e) {
+  switch (a) {
+    case 'tab': tab = b.dataset.t; render(); window.scrollTo(0, 0); break;
+    case 'addw': { const d = document.getElementById('wd').value, w = num(document.getElementById('wv').value); if (!d || w === null || w < 20 || w > 300) { alert('日付と体重(20〜300kg)を入れてください'); return; } S.weights[d] = Math.round(w * 10) / 10; save(); render(); break; }
+    case 'delw': delete S.weights[b.dataset.d]; save(); render(); break;
+    case 'savegoal': { const g = num(document.getElementById('gw').value), h = num(document.getElementById('gh').value), d = document.getElementById('gd').value; S.profile.goal = g && g > 20 ? g : null; S.profile.height = h && h > 100 && h < 230 ? h : null; S.profile.goalDate = d || null; save(); render(); break; }
+    case 'cprev': cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } render(); break;
+    case 'cnext': cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; } render(); break;
+    case 'day': openDay(b.dataset.d); break;
+    case 'setnx': S.profile.nextOverride = document.getElementById('nx').value || null; save(); render(); break;
+    case 'clrnx': S.profile.nextOverride = null; save(); render(); break;
+    case 'vm': visitMonths = +b.dataset.m; render(); break;
+    case 'copy': { const tx = summaryText(visitMonths); (navigator.clipboard ? navigator.clipboard.writeText(tx) : Promise.reject()).then(() => { b.textContent = 'コピーしました'; }, () => { const r = document.createRange(); r.selectNodeContents(document.getElementById('sum')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = '選択しました。コピーしてください'; }); break; }
+    case 'saveq': S.profile.questions = document.getElementById('qs').value.slice(0, 2000); save(); render(); break;
+    case 'bg': if (e.target === b) { closeSheet(); } break;
+    case 'eclose': closeSheet(); break;
+    case 'ek': readSheet(); ed.kind = b.dataset.k; drawSheet(); break;
+    case 'el': readSheet(); ed.level = +b.dataset.i; drawSheet(); break;
+    case 'ec': readSheet(); ed.clots = b.dataset.i === '1'; drawSheet(); break;
+    case 'ep': readSheet(); ed.pain = +b.dataset.i; drawSheet(); break;
+    case 'esave': {
+      readSheet(); const pads = Math.max(0, Math.min(40, parseInt(ed.pads, 10) || 0));
+      if (!ed.level && !ed.pain && !ed.memo.trim() && !pads) delete S.days[ed.d];
+      else S.days[ed.d] = { kind: ed.kind, level: ed.level, pads, clots: ed.level > 0 && ed.clots, pain: ed.pain, memo: ed.memo.trim().slice(0, 500) };
+      save(); closeSheet(); render(); break;
+    }
+    case 'edel': delete S.days[ed.d]; save(); closeSheet(); render(); break;
+    case 'lockset': showLock('set1'); break;
+    case 'lockoff': if (confirm('パスコードを解除しますか?')) { localStorage.removeItem(LOCK); render(); } break;
+    case 'export': {
+      S.profile.lastExport = today(); save();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })), a2 = document.createElement('a');
+      a2.href = url; a2.download = 'karada-backup-' + today() + '.json'; document.body.appendChild(a2); a2.click(); a2.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000); render(); break;
+    }
+    case 'import': document.getElementById('imp').click(); break;
+    case 'wipe': if (confirm('記録をすべて消します。元に戻せません。よろしいですか?')) { localStorage.removeItem(KEY); S = norm(null); save(); render(); } break;
+  }
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b, e); });
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'imp' || !e.target.files[0]) return;
+  const f = e.target.files[0], rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const d = JSON.parse(rd.result); if (!d || typeof d.days !== 'object' || typeof d.weights !== 'object') throw 0;
+      if (!confirm('いまの記録を、ファイルの内容に置き換えます。よろしいですか?')) return;
+      S = norm(d); save(); render();
+    } catch (x) { alert('読み込めませんでした(このアプリで書き出したファイルを選んでください)'); }
+  };
+  rd.readAsText(f);
+});
+
+// ===== パスコード(画面ロック) =====
+const hex = (buf) => [...new Uint8Array(buf)].map((x) => pad(x.toString(16))).join('');
+async function hashPin(pin, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100000 }, k, 256));
+}
+let lockMode = null, pin = '', first = '';
+function showLock(mode) {
+  if (!window.crypto || !crypto.subtle) { alert('この環境ではパスコードを使えません(HTTPSで開いてください)'); return; }
+  lockMode = mode; pin = ''; first = ''; drawLock(mode === 'unlock' ? '' : '');
+  document.getElementById('lock').classList.add('on');
+}
+function drawLock(msg) {
+  const t = { unlock: 'パスコードを入力', set1: '新しいパスコード(6桁)', set2: 'もう一度入力' }[lockMode];
+  document.getElementById('lock').innerHTML = '<h2>' + t + '</h2><div class="dots">' + [0, 1, 2, 3, 4, 5].map((i) => '<i class="' + (i < pin.length ? 'f' : '') + '"></i>').join('') + '</div><div class="sub" style="min-height:22px">' + esc(msg || '') + '</div>' +
+    '<div class="pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => '<button data-p="' + n + '">' + n + '</button>').join('') + (lockMode === 'unlock' ? '<span></span>' : '<button data-p="c" style="font-size:14px">やめる</button>') + '<button data-p="0">0</button><button data-p="d" aria-label="消す">⌫</button></div>' +
+    (lockMode === 'unlock' ? '<button class="lnk" style="margin-top:18px" data-p="forgot">パスコードを忘れた</button>' : '');
+}
+document.getElementById('lock').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-p]'); if (!b) return; const k = b.dataset.p;
+  if (k === 'c') { document.getElementById('lock').classList.remove('on'); return; }
+  if (k === 'forgot') { if (confirm('忘れた場合は、記録をすべて消して初期化します。よろしいですか?')) { localStorage.removeItem(KEY); localStorage.removeItem(LOCK); S = norm(null); document.getElementById('lock').classList.remove('on'); render(); } return; }
+  if (k === 'd') pin = pin.slice(0, -1); else if (pin.length < 6) pin += k;
+  drawLock('');
+  if (pin.length < 6) return;
+  if (lockMode === 'set1') { first = pin; pin = ''; lockMode = 'set2'; drawLock(''); return; }
+  if (lockMode === 'set2') {
+    if (pin !== first) { pin = ''; first = ''; lockMode = 'set1'; drawLock('一致しません。最初からやり直してください'); return; }
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    localStorage.setItem(LOCK, JSON.stringify({ salt, h: await hashPin(pin, salt) }));
+    document.getElementById('lock').classList.remove('on'); render(); return;
+  }
+  let L; try { L = JSON.parse(localStorage.getItem(LOCK)); } catch (x) { L = null; }
+  if (L && (await hashPin(pin, L.salt)) === L.h) { document.getElementById('lock').classList.remove('on'); document.body.classList.remove('cover'); }
+  else { pin = ''; drawLock('違います'); }
+});
+
+// アプリの切り替え画面に中身が出ないよう隠す。ロックがあれば、30秒以上たったら聞く
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); document.body.classList.add('cover'); }
+  else {
+    const locked = localStorage.getItem(LOCK) && Date.now() - hiddenAt > 30000;
+    if (locked) showLock('unlock');
+    document.body.classList.remove('cover');
+  }
+});
+
+render();
+if (localStorage.getItem(LOCK)) showLock('unlock');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
