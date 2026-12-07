@@ -1,6 +1,7 @@
-// オフラインでも開けるようにするだけ。記録は一切さわらない・送らない。
+// オフラインでも開けるようにするだけ。記録(localStorage)は一切さわらない・送らない。
 // 同じ場所の自分のファイルしかキャッシュしない(外部通信なし)。
-const CACHE = 'karada-log-v3';
+// 開くたびに最新のファイルを取りにいく(ネットがないときだけ、保存してある版を使う)。
+const CACHE = 'karada-log-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -19,9 +20,17 @@ self.addEventListener('fetch', (e) => {
   if (new URL(req.url).origin !== location.origin) return;
   e.respondWith(
     caches.open(CACHE).then(async (c) => {
-      const hit = await c.match(req, { ignoreSearch: true });
-      const net = fetch(req).then((r) => { if (r && r.ok) c.put(req, r.clone()); return r; }).catch(() => hit);
-      return hit || net;
+      const fallback = () => c.match(req, { ignoreSearch: true });
+      try {
+        const r = await Promise.race([
+          fetch(req, { cache: 'no-cache' }),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 4000)),
+        ]);
+        if (r && r.ok) { c.put(req, r.clone()); return r; }
+        return (await fallback()) || r;
+      } catch (err) {
+        return (await fallback()) || Response.error();
+      }
     }),
   );
 });
