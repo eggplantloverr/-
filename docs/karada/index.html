@@ -63,8 +63,7 @@ button.blk{width:100%}
 .fig{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px;align-items:center;margin-top:6px}
 .fig svg{width:100%;height:auto;display:block;max-height:440px}
 .fig .bd{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round}
-.fig .fl{fill:var(--accent);opacity:.55}
-.fig .wl{stroke:var(--warn);stroke-width:2;stroke-dasharray:5 4}
+.fig .gb{fill:none;stroke:var(--warn);stroke-width:2.5;stroke-dasharray:6 5;stroke-linejoin:round}
 .tags{display:flex;flex-direction:column;gap:8px;text-align:left}
 .tag{background:var(--accent-soft);border-radius:14px;padding:8px 10px}
 .tag .t{font-size:12px;color:var(--sub)}
@@ -138,7 +137,7 @@ function norm(d) {
   const ob = d.body || {};
   Object.keys(ob).forEach((k) => { body[k] = ob[k]; });
   Object.keys(d.weights || {}).forEach((k) => { if (!body[k]) body[k] = { w: d.weights[k] }; }); // 旧形式
-  Object.keys(d.days || {}).forEach((k) => { const r = d.days[k]; days[k] = { level: r.level || 0, pain: r.pain || 0, cond: r.cond || 0, head: r.head || 0, memo: r.memo || '' }; });
+  Object.keys(d.days || {}).forEach((k) => { const r = d.days[k]; days[k] = { level: r.level || 0, pain: r.pain || 0, cond: r.cond || 0, head: r.head || 0, memo: r.memo || '', where: Array.isArray(r.where) ? r.where : [], help: Array.isArray(r.help) ? r.help : [], hmemo: r.hmemo || '' }; });
   return { v: 2, profile: { height: p.height || null, goalW: p.goalW || p.goal || null, goalWaist: p.goalWaist || null, goalFat: p.goalFat || null, goalDate: p.goalDate || null, nextOverride: p.nextOverride || null, lastExport: p.lastExport || null }, body, days };
 }
 let S;
@@ -201,13 +200,24 @@ function smooth(pts) {
   }
   return d + ' Z';
 }
-function bodySvg(pct) {
-  const R = BODY_L.slice(0, -1).reverse().map(([x, y]) => [200 - x, y]);
-  const path = smooth(BODY_L.concat(R)), top = 370 - (pct || 0) * (370 - 12);
-  return '<svg viewBox="0 0 200 380" role="img" aria-label="体のイラスト"><defs><clipPath id="bc"><circle cx="100" cy="34" r="22"/><path d="' + path + '"/></clipPath></defs>' +
-    '<circle class="bd" cx="100" cy="34" r="22"/><path class="bd" d="' + path + '"/>' +
-    '<g clip-path="url(#bc)"><rect class="fl" x="0" y="' + top.toFixed(1) + '" width="200" height="380"/></g>' +
-    '<line class="wl" x1="62" x2="138" y1="158" y2="158"/></svg>';
+const bmiOf = (w, h) => w / ((h / 100) ** 2);
+const kOf = (w, h) => Math.max(0.7, Math.min(1.8, 0.7 + (bmiOf(w, h) - 17) * 0.06)); // BMI→体の太さ(22で標準)
+function bodyPath(k, kw) {
+  const wt = (y) => (y < 80 ? 0.35 : y < 100 ? 0.35 + ((y - 80) / 20) * 0.65 : y < 260 ? 1 : y < 300 ? 1 - ((y - 260) / 40) * 0.15 : 0.85);
+  const L = BODY_L.map(([x, y]) => {
+    let dx = (x - 100) * (1 + (k - 1) * wt(y));
+    if (x > 66 && y > 120 && y < 200) dx *= 1 + (kw - 1) * Math.exp(-(((y - 160) / 20) ** 2));
+    return [100 + dx, y];
+  });
+  const R = L.slice(0, -1).reverse().map(([x, y]) => [200 - x, y]);
+  return smooth(L.concat(R));
+}
+function waistK(w, h, waist) { if (!waist) return 1; const e = 62 + (bmiOf(w, h) - 20) * 2.6; return Math.max(0.85, Math.min(1.25, waist / e)); }
+function bodySvg() {
+  const p = S.profile, h = p.height || 160, lw = last('w'), wa = last('waist'); if (!lw) return '<svg viewBox="0 0 200 380" role="img" aria-label="体のイラスト"><circle class="bd" cx="100" cy="34" r="22"/><path class="bd" d="' + bodyPath(1, 1) + '"/></svg>';
+  let g = '';
+  if (p.goalW) g = '<path class="gb" d="' + bodyPath(kOf(p.goalW, h), waistK(p.goalW, h, p.goalWaist)) + '"/>';
+  return '<svg viewBox="0 0 200 380" role="img" aria-label="体のイラスト"><circle class="bd" cx="100" cy="34" r="22"/><path class="bd" d="' + bodyPath(kOf(lw[1], h), waistK(lw[1], h, wa && wa[1])) + '"/>' + g + '</svg>';
 }
 function heroHtml() {
   const p = S.profile, lw = last('w'), pct = progress();
@@ -219,10 +229,12 @@ function heroHtml() {
   const tags = MK.map((m) => {
     const l = last(m), g = p[M[m].goal]; if (!l && !g) return '';
     let gt = ''; if (l && g) gt = l[1] <= g ? '<div class="g">目標OK!</div>' : '<div class="g">あと ' + v1(l[1] - g) + ' ' + M[m].unit + '!</div>'; else if (g) gt = '<div class="g">目標 ' + v1(g) + ' ' + M[m].unit + '</div>';
-    return '<div class="tag"><div class="t">' + M[m].label + (g && l ? '(目標 ' + v1(g) + ')' : '') + '</div><b>' + (l ? v1(l[1]) + ' ' + M[m].unit : '—') + '</b>' + gt + '</div>';
+    const bmiT = m === 'w' && l ? '<div class="t">BMI ' + bmiOf(l[1], p.height || 160).toFixed(1) + '</div>' : '';
+    return '<div class="tag"><div class="t">' + M[m].label + (g && l ? '(目標 ' + v1(g) + ')' : '') + '</div><b>' + (l ? v1(l[1]) + ' ' + M[m].unit : '—') + '</b>' + gt + bmiT + '</div>';
   }).join('');
   return '<div class="card hero">' + head +
-    '<div class="fig">' + bodySvg(pct) + '<div class="tags">' + (tags || '<div class="sub">記録すると、ここに数値が出ます</div>') + '</div></div>' +
+    '<div class="fig">' + bodySvg() + '<div class="tags">' + (tags || '<div class="sub">記録すると、ここに数値が出ます</div>') + '</div></div>' +
+    (lw ? '<div class="fine" style="margin-top:6px">体型のイメージ: 実線=いま' + (p.goalW ? ' / 点線=目標' : '') + '(' + (p.height ? '身長' + p.height + 'cm' : '身長160cmと仮定') + ' とBMIから計算した目安です)</div>' : '') +
     (pct != null ? '<div class="bar" aria-hidden="true"><i style="width:' + Math.round(pct * 100) + '%"></i></div><div class="sub" style="margin-top:4px">体重の目標まで ' + Math.round(pct * 100) + '%</div>' : '') + '</div>';
 }
 function aiHtml() {
@@ -295,14 +307,14 @@ function predict() {
 }
 
 // ===== 画面 =====
-let tab = 'home', cal = (() => { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth() }; })(), headMonths = 3;
+let tab = 'home', cal = (() => { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth() }; })();
 const TABS = [
-  ['home', '体', '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><path d="M8 21l1-8-2-3 1-3h8l1 3-2 3 1 8"/></svg>'],
+  ['home', 'ダイエット', '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><path d="M8 21l1-8-2-3 1-3h8l1 3-2 3 1 8"/></svg>'],
   ['period', '生理', '<svg viewBox="0 0 24 24"><path d="M12 3c-3.500 4.700-5.500 7.400-5.500 10.400a5.500 5.500 0 0 0 11 0C17.500 10.400 15.500 7.700 12 3z"/></svg>'],
   ['head', '頭痛', '<svg viewBox="0 0 24 24"><path d="M12 3a7 7 0 0 0-4 12.700V19h8v-3.300A7 7 0 0 0 12 3zM9 21h6M12 8v4l2 1"/></svg>'],
   ['set', '設定', '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.600 5.600l2.100 2.100m8.600 8.600 2.100 2.100m0-12.800-2.100 2.100M7.700 16.300l-2.100 2.100"/></svg>'],
 ];
-const TITLES = { home: 'からだ', period: '生理', head: '頭痛の記録', set: '設定' };
+const TITLES = { home: 'ダイエット推移', period: '生理', head: '頭痛の記録', set: '設定' };
 function render() {
   document.querySelector('#tabs .in').innerHTML = TABS.map((t) => '<button data-a="tab" data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[2] + t[1] + '</button>').join('');
   const body = { home: viewHome, period: viewPeriod, head: viewHead, set: viewSet }[tab]();
@@ -318,6 +330,7 @@ function viewHome() {
     '<div class="card"><details' + (p.goalW ? '' : ' open') + '><summary>目標を設定・変更</summary>' +
     '<div class="three"><div><label>体重 kg</label><input id="gw" type="number" inputmode="decimal" step="0.1" value="' + (p.goalW || '') + '"></div><div><label>ウエスト cm</label><input id="gc" type="number" inputmode="decimal" step="0.1" value="' + (p.goalWaist || '') + '"></div><div><label>体脂肪 %</label><input id="gf" type="number" inputmode="decimal" step="0.1" value="' + (p.goalFat || '') + '"></div></div>' +
     '<label>いつまでに(任意)</label><input id="gd" type="date" value="' + (p.goalDate || '') + '">' +
+    '<label>身長 cm(体のイラストとBMIに使います)</label><input id="gh" type="number" inputmode="decimal" step="0.1" value="' + (p.height || '') + '">' +
     '<button class="pri blk" style="margin-top:12px" data-a="savegoal">保存</button></details></div>' +
     '<div class="card"><h2>推移(直近90日)</h2><div class="seg" style="margin-bottom:8px">' + MK.map((m) => '<button data-a="cm" data-m="' + m + '" class="' + (cm === m ? 'on' : '') + '">' + M[m].label + '</button>').join('') + '</div>' + chartSvg() + '</div>' +
     (recent.length ? '<div class="card"><h2>最近の記録</h2><ul class="list">' + recent.map((d) => { const r = S.body[d]; return '<li><span>' + fmtW(d) + '<br><span class="sub mono">' + MK.filter((m) => r[m] != null).map((m) => M[m].label + ' ' + v1(r[m]) + M[m].unit).join(' / ') + '</span></span><button class="lnk" data-a="delw" data-d="' + d + '">削除</button></li>'; }).join('') + '</ul></div>' : '');
@@ -354,25 +367,25 @@ function viewPeriod() {
   return s;
 }
 const nearPeriod = (d, P) => P.some((p) => diff(d, p.start) >= -3 && diff(d, p.end) <= 2);
-function headList(months) {
-  const from = addDays(today(), -Math.round(months * 30.4));
-  return Object.keys(S.days).filter((d) => S.days[d].head > 0 && d >= from).sort().reverse();
-}
-function headSummary(months) {
-  const L = headList(months), P = periods(), L2 = L.slice().reverse();
-  const out = ['【頭痛の記録】直近' + months + 'か月 / ' + L.length + '日'];
-  L2.forEach((d) => { const r = S.days[d]; out.push('・' + fmtW(d) + ' ' + HEAD[r.head] + (r.cond ? ' / 体調: ' + COND[r.cond] : '') + (nearPeriod(d, P) ? ' / 生理の前後' : '') + (r.memo ? ' / ' + r.memo : '')); });
+const headAll = () => Object.keys(S.days).filter((d) => S.days[d].head > 0).sort().reverse();
+function tally(L, key, skip) { const c = {}; L.forEach((d) => (S.days[d][key] || []).forEach((x) => { if (x !== skip) c[x] = (c[x] || 0) + 1; })); return Object.keys(c).sort((a, b) => c[b] - c[a]).map((x) => x + ' ' + c[x] + '回'); }
+function headSummary() {
+  const L = headAll(), P = periods(), out = ['【頭痛の記録】' + L.length + '日'];
+  L.slice().reverse().forEach((d) => { const r = S.days[d]; out.push('・' + fmtW(d) + ' ' + HEAD[r.head] + (r.where.length ? ' / 場所: ' + r.where.join('、') : '') + (r.help.length ? ' / 良くなったこと: ' + r.help.join('、') : '') + (nearPeriod(d, P) ? ' / 生理の前後' : '') + (r.hmemo ? ' / ' + r.hmemo : '')); });
   return out.join('\n');
 }
 function viewHead() {
-  const L = headList(headMonths), P = periods(), strong = L.filter((d) => S.days[d].head >= 2).length, near = L.filter((d) => nearPeriod(d, P)).length;
+  const L = headAll(), P = periods(), mo = today().slice(0, 7), nowM = L.filter((d) => d.slice(0, 7) === mo).length, strong = L.filter((d) => S.days[d].head >= 2).length, near = L.filter((d) => nearPeriod(d, P)).length;
   let s = '<div class="card"><button class="pri blk" data-a="day" data-d="' + today() + '" data-f="head">今日の頭痛を記録</button>' +
-    '<div class="seg" style="margin-top:12px">' + [1, 3, 6, 12].map((m) => '<button data-a="hm" data-m="' + m + '" class="' + (headMonths === m ? 'on' : '') + '">' + m + 'か月</button>').join('') + '</div>' +
-    '<div class="row" style="margin-top:12px"><div class="grow"><div class="sub">頭が痛い日</div><div class="big">' + L.length + '<span class="sub"> 日</span></div></div><div class="grow"><div class="sub">つらい日以上</div><div class="big">' + strong + '<span class="sub"> 日</span></div></div></div>';
+    '<div class="row" style="margin-top:14px"><div class="grow"><div class="sub">今月</div><div class="big">' + nowM + '<span class="sub"> 日</span></div></div><div class="grow"><div class="sub">これまで</div><div class="big">' + L.length + '<span class="sub"> 日</span></div></div><div class="grow"><div class="sub">つらい日以上</div><div class="big">' + strong + '<span class="sub"> 日</span></div></div></div>';
   if (L.length && P.length) s += '<div class="note ok">頭痛の日のうち <b>' + near + '日(' + Math.round((near / L.length) * 100) + '%)</b> が、生理の前後(開始3日前〜終了2日後)でした。</div>';
+  const tw = tally(L, 'where'), th = tally(L, 'help', 'まだ良くなっていない');
+  if (tw.length) s += '<p class="sub" style="margin-bottom:2px"><b>痛くなる場所</b><br>' + esc(tw.join(' / ')) + '</p>';
+  if (th.length) s += '<p class="sub" style="margin-bottom:2px"><b>良くなったこと</b><br>' + esc(th.join(' / ')) + '</p>';
   s += '<p class="fine">気になる痛み(急にひどい・いつもと違う・しびれなどを伴う)は、早めに病院で相談してください。</p></div>';
-  s += '<div class="card"><h2>頭が痛かった日</h2>' + (L.length ? '<ul class="list">' + L.map((d) => { const r = S.days[d]; return '<li><span>' + fmtW(d) + '<span class="pill w">' + HEAD[r.head] + '</span>' + (nearPeriod(d, P) ? '<span class="pill">生理の前後</span>' : '') + (r.cond ? '<span class="pill">体調 ' + COND[r.cond] + '</span>' : '') + (r.memo ? '<br><span class="sub">' + esc(r.memo) + '</span>' : '') + '</span><button class="lnk" data-a="day" data-d="' + d + '">直す</button></li>'; }).join('') + '</ul>' : '<p class="sub">この期間の記録はありません。</p>') + '</div>';
-  if (L.length) s += '<div class="card"><h2>病院で見せる用</h2><div class="memo" id="sum">' + esc(headSummary(headMonths)) + '</div><button class="blk" style="margin-top:10px" data-a="copy">コピーする</button><p class="fine">コピーはこの端末の中だけ。どこにも送られません。</p></div>';
+  s += '<div class="card"><h2>頭が痛かった日</h2>' + (L.length ? '<ul class="list">' + L.map((d) => { const r = S.days[d]; return '<li><span>' + fmtW(d) + '<span class="pill w">' + HEAD[r.head] + '</span>' + (nearPeriod(d, P) ? '<span class="pill">生理の前後</span>' : '') +
+    (r.where.length ? '<br><span class="sub">場所: ' + esc(r.where.join('、')) + '</span>' : '') + (r.help.length ? '<br><span class="sub">良くなったこと: ' + esc(r.help.join('、')) + '</span>' : '') + (r.hmemo ? '<br><span class="sub">' + esc(r.hmemo) + '</span>' : '') + '</span><button class="lnk" data-a="day" data-d="' + d + '" data-f="head">直す</button></li>'; }).join('') + '</ul>' : '<p class="sub">まだ記録がありません。</p>') + '</div>';
+  if (L.length) s += '<div class="card"><h2>病院で見せる用</h2><div class="memo" id="sum">' + esc(headSummary()) + '</div><button class="blk" style="margin-top:10px" data-a="copy">コピーする</button><p class="fine">コピーはこの端末の中だけ。どこにも送られません。</p></div>';
   return s;
 }
 function viewSet() {
@@ -384,30 +397,46 @@ function viewSet() {
     '<div class="card"><h2>バックアップ</h2><p class="sub">機種変更やSafariのデータ消去で記録が消えます。たまに書き出してください。' + (lastE ? '<br>最後に書き出した日: ' + fmt(lastE) : '') + '</p>' +
     '<div class="row"><button class="grow" data-a="export">書き出す</button><button class="grow" data-a="import">読み込む</button></div><input id="imp" type="file" accept="application/json,.json" hidden>' +
     '<p class="fine">書き出したファイルは自分だけで保管してください(GitHubなどに置かないこと)。</p></div>' +
-    '<div class="card"><h2>身長(任意)</h2><div class="row"><div class="grow"><input id="gh" type="number" inputmode="decimal" step="0.1" placeholder="cm" value="' + (S.profile.height || '') + '"></div><button data-a="saveh">保存</button></div></div>' +
     '<div class="card"><h2>すべて消す</h2><p class="sub">この端末の記録を全部消します。元に戻せません。</p><button class="dng blk" data-a="wipe">すべて消去</button></div>';
 }
 
 // ===== 日ごとのシート =====
 let ed = null;
-function openDay(d) {
+const WHERE = ['おでこ', 'こめかみ', '頭のてっぺん', '頭の後ろ', '首すじ', '目の奥', '頭全体', '右側', '左側'];
+const HELP = ['薬を飲んだ', '寝た・休んだ', '冷やした', '温めた', '水分をとった', 'ごはんを食べた', 'マッサージ・ストレッチ', '暗く静かな所にいた', '時間がたった', 'まだ良くなっていない'];
+const dayEmpty = (r) => !r.level && !r.pain && !r.cond && !r.head && !(r.memo || '').trim();
+function openDay(d, mode) {
   const r = S.days[d] || {};
-  ed = { d, level: r.level || 0, pain: r.pain || 0, cond: r.cond || 0, head: r.head || 0, memo: r.memo || '' };
+  ed = { d, mode: mode || 'period', level: r.level || 0, pain: r.pain || 0, cond: r.cond || 0, head: r.head || 0, memo: r.memo || '', where: (r.where || []).slice(), help: (r.help || []).slice(), hmemo: r.hmemo || '' };
   drawSheet();
 }
-function readSheet() { const m = document.getElementById('ed_m'); if (m) ed.memo = m.value; }
+function readSheet() { const m = document.getElementById('ed_m'); if (m) { if (ed.mode === 'head') ed.hmemo = m.value; else ed.memo = m.value; } }
 function drawSheet() {
   const seg = (arr, cur, act) => '<div class="seg">' + arr.map((l, i) => '<button data-a="' + act + '" data-i="' + i + '" class="' + (cur === i ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
-  document.getElementById('sheet').innerHTML = '<div class="sheet-bg" data-a="bg"><div class="sheet" role="dialog" aria-label="' + fmtW(ed.d) + 'の記録"><h2>' + fmtW(ed.d) + '</h2>' +
-    '<label>血の量</label>' + seg(LV, ed.level, 'el') + '<p class="fine" style="margin:6px 0 0">' + LVHELP[ed.level] + '</p>' +
-    '<label>痛み(おなか・腰など)</label>' + seg(PAIN, ed.pain, 'ep') +
-    '<label>体調</label>' + seg(COND, ed.cond, 'ec') +
-    '<label>頭の痛さ</label>' + seg(HEAD, ed.head, 'eh') +
-    '<label>メモ</label><textarea id="ed_m" placeholder="例: 薬を飲んだ、寝不足、天気が悪い">' + esc(ed.memo) + '</textarea>' +
-    '<div class="row" style="margin-top:14px"><button class="pri grow" data-a="esave">保存</button><button class="grow" data-a="eclose">閉じる</button></div>' +
-    (S.days[ed.d] ? '<button class="dng blk" style="margin-top:10px" data-a="edel">この日の記録を消す</button>' : '') + '</div></div>';
+  const chips = (arr, sel, act) => '<div class="seg">' + arr.map((l, i) => '<button data-a="' + act + '" data-i="' + i + '" style="flex:none" class="' + (sel.indexOf(l) >= 0 ? 'on' : '') + '">' + l + '</button>').join('') + '</div>';
+  const r = S.days[ed.d]; let h;
+  if (ed.mode === 'head') {
+    h = '<h2>頭痛の記録 ' + fmtW(ed.d) + '</h2>' +
+      '<label>頭の痛さ</label>' + seg(HEAD, ed.head, 'eh') +
+      '<label>頭のどこが痛い?(あてはまるものすべて)</label>' + chips(WHERE, ed.where, 'ew') +
+      '<label>何をしたら良くなった?(あてはまるものすべて)</label>' + chips(HELP, ed.help, 'ey') +
+      '<label>メモ</label><textarea id="ed_m" placeholder="例: どのくらいで良くなった、飲んだ薬の名前、思いあたること">' + esc(ed.hmemo) + '</textarea>' +
+      '<div class="row" style="margin-top:14px"><button class="pri grow" data-a="esave">保存</button><button class="grow" data-a="eclose">閉じる</button></div>' +
+      (r && r.head ? '<button class="dng blk" style="margin-top:10px" data-a="edel">この日の頭痛の記録を消す</button>' : '');
+  } else {
+    h = '<h2>' + fmtW(ed.d) + '</h2>' +
+      '<label>血の量</label>' + seg(LV, ed.level, 'el') + '<p class="fine" style="margin:6px 0 0">' + LVHELP[ed.level] + '</p>' +
+      '<label>痛み(おなか・腰など)</label>' + seg(PAIN, ed.pain, 'ep') +
+      '<label>体調</label>' + seg(COND, ed.cond, 'ec') +
+      '<label>頭の痛さ</label>' + seg(HEAD, ed.head, 'eh') + '<p class="fine" style="margin:6px 0 0">場所や対処は「頭痛」タブで記録できます。</p>' +
+      '<label>メモ</label><textarea id="ed_m" placeholder="例: 寝不足、おなかが張る">' + esc(ed.memo) + '</textarea>' +
+      '<div class="row" style="margin-top:14px"><button class="pri grow" data-a="esave">保存</button><button class="grow" data-a="eclose">閉じる</button></div>' +
+      (r ? '<button class="dng blk" style="margin-top:10px" data-a="edel">この日の記録をすべて消す</button>' : '');
+  }
+  document.getElementById('sheet').innerHTML = '<div class="sheet-bg" data-a="bg"><div class="sheet" role="dialog" aria-label="' + fmtW(ed.d) + 'の記録">' + h + '</div></div>';
 }
 function closeSheet() { document.getElementById('sheet').innerHTML = ''; ed = null; }
+function toggle(arr, v) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); }
 
 // ===== 操作 =====
 function act(a, b, e) {
@@ -423,28 +452,35 @@ function act(a, b, e) {
     case 'cm': cm = b.dataset.m; render(); break;
     case 'savegoal': {
       const g = (id) => { const v = num(document.getElementById(id).value); return v && v > 0 ? v : null; }, d = document.getElementById('gd').value;
-      S.profile.goalW = g('gw'); S.profile.goalWaist = g('gc'); S.profile.goalFat = g('gf'); S.profile.goalDate = d || null; save(); render(); break;
+      S.profile.goalW = g('gw'); S.profile.goalWaist = g('gc'); S.profile.goalFat = g('gf'); S.profile.goalDate = d || null; const hh = num(document.getElementById('gh').value); S.profile.height = hh && hh > 100 && hh < 230 ? hh : null; save(); render(); break;
     }
-    case 'saveh': { const h = num(document.getElementById('gh').value); S.profile.height = h && h > 100 && h < 230 ? h : null; save(); render(); break; }
     case 'cprev': cal.m--; if (cal.m < 0) { cal.m = 11; cal.y--; } render(); break;
     case 'cnext': cal.m++; if (cal.m > 11) { cal.m = 0; cal.y++; } render(); break;
-    case 'day': openDay(b.dataset.d); break;
+    case 'day': openDay(b.dataset.d, b.dataset.f === 'head' ? 'head' : 'period'); break;
     case 'setnx': S.profile.nextOverride = document.getElementById('nx').value || null; save(); render(); break;
     case 'clrnx': S.profile.nextOverride = null; save(); render(); break;
-    case 'hm': headMonths = +b.dataset.m; render(); break;
-    case 'copy': { const tx = headSummary(headMonths); (navigator.clipboard ? navigator.clipboard.writeText(tx) : Promise.reject()).then(() => { b.textContent = 'コピーしました'; }, () => { const r = document.createRange(); r.selectNodeContents(document.getElementById('sum')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = '選択しました。コピーしてください'; }); break; }
+    case 'copy': { const tx = headSummary(); (navigator.clipboard ? navigator.clipboard.writeText(tx) : Promise.reject()).then(() => { b.textContent = 'コピーしました'; }, () => { const r = document.createRange(); r.selectNodeContents(document.getElementById('sum')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = '選択しました。コピーしてください'; }); break; }
     case 'bg': if (e.target === b) closeSheet(); break;
     case 'eclose': closeSheet(); break;
     case 'el': readSheet(); ed.level = +b.dataset.i; drawSheet(); break;
     case 'ep': readSheet(); ed.pain = +b.dataset.i; drawSheet(); break;
     case 'ec': readSheet(); ed.cond = +b.dataset.i; drawSheet(); break;
     case 'eh': readSheet(); ed.head = +b.dataset.i; drawSheet(); break;
-    case 'esave':
+    case 'ew': readSheet(); toggle(ed.where, WHERE[+b.dataset.i]); drawSheet(); break;
+    case 'ey': readSheet(); toggle(ed.help, HELP[+b.dataset.i]); drawSheet(); break;
+    case 'esave': {
       readSheet();
-      if (!ed.level && !ed.pain && !ed.cond && !ed.head && !ed.memo.trim()) delete S.days[ed.d];
-      else S.days[ed.d] = { level: ed.level, pain: ed.pain, cond: ed.cond, head: ed.head, memo: ed.memo.trim().slice(0, 500) };
+      const r = S.days[ed.d] || { level: 0, pain: 0, cond: 0, head: 0, memo: '', where: [], help: [], hmemo: '' };
+      if (ed.mode === 'head') { r.head = ed.head; r.where = ed.head ? ed.where : []; r.help = ed.head ? ed.help : []; r.hmemo = ed.head ? ed.hmemo.trim().slice(0, 500) : ''; }
+      else { r.level = ed.level; r.pain = ed.pain; r.cond = ed.cond; r.head = ed.head; r.memo = ed.memo.trim().slice(0, 500); if (!r.head) { r.where = []; r.help = []; r.hmemo = ''; } }
+      if (dayEmpty(r)) delete S.days[ed.d]; else S.days[ed.d] = r;
       save(); closeSheet(); render(); break;
-    case 'edel': delete S.days[ed.d]; save(); closeSheet(); render(); break;
+    }
+    case 'edel': {
+      const r = S.days[ed.d];
+      if (ed.mode === 'head' && r) { r.head = 0; r.where = []; r.help = []; r.hmemo = ''; if (dayEmpty(r)) delete S.days[ed.d]; } else delete S.days[ed.d];
+      save(); closeSheet(); render(); break;
+    }
     case 'lockset': showLock('set1'); break;
     case 'lockoff': if (confirm('パスコードを解除しますか?')) { localStorage.removeItem(LOCK); render(); } break;
     case 'export': {
