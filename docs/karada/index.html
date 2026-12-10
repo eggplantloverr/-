@@ -84,13 +84,9 @@ button.blk{width:100%}
 .dow{text-align:center;font-size:11px;color:var(--sub)}
 .cell{aspect-ratio:1;min-height:44px;border-radius:50%;padding:0;border:2px solid transparent;display:flex;align-items:center;justify-content:center;font-size:14px;background:none;position:relative}
 .cell.e{visibility:hidden}
-.cell.today{border-color:var(--text)}
-.cell.pred{border:2px dashed rgba(var(--blood),.7)}
-.cell.lv1{background:rgba(var(--blood),.18)} .cell.lv2{background:rgba(var(--blood),.38)}
-.cell.lv3{background:rgba(var(--blood),.6)} .cell.lv4{background:rgba(var(--blood),.8);color:#fff}
-.cell.lv5{background:rgb(var(--blood));color:#fff}
-.cell.hd::after{content:"";position:absolute;right:3px;top:3px;width:10px;height:10px;background:var(--warn);border-radius:50%}
-.cell.pain::before{content:"";position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--sub)}
+.cell.today{box-shadow:0 0 0 2px var(--text)}
+.cell.pred{background:var(--warn-soft);border:2px dashed var(--warn)}
+.cell.act{background:rgb(var(--blood));color:#fff;font-weight:700}
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:10px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:3px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
@@ -137,7 +133,7 @@ function norm(d) {
   const ob = d.body || {};
   Object.keys(ob).forEach((k) => { body[k] = ob[k]; });
   Object.keys(d.weights || {}).forEach((k) => { if (!body[k]) body[k] = { w: d.weights[k] }; }); // 旧形式
-  Object.keys(d.days || {}).forEach((k) => { const r = d.days[k]; days[k] = { level: r.level || 0, pain: r.pain || 0, cond: r.cond || 0, head: r.head || 0, memo: r.memo || '', where: Array.isArray(r.where) ? r.where : [], help: Array.isArray(r.help) ? r.help : [], hmemo: r.hmemo || '' }; });
+  Object.keys(d.days || {}).forEach((k) => { const r = d.days[k]; days[k] = { level: r.level || 0, pain: r.pain || 0, cond: r.cond || 0, head: r.head || 0, memo: r.memo || '', where: Array.isArray(r.where) ? r.where : [], help: Array.isArray(r.help) ? r.help.map((x) => (x === 'コンタクトにする' ? 'コンタクトを外す' : x)) : [], hmemo: r.hmemo || '' }; });
   return { v: 2, profile: { height: p.height || null, goalW: p.goalW || p.goal || null, goalWaist: p.goalWaist || null, goalFat: p.goalFat || null, goalDate: p.goalDate || null, nextOverride: p.nextOverride || null, lastExport: p.lastExport || null }, body, days };
 }
 let S;
@@ -357,13 +353,13 @@ function viewPeriod() {
   for (let i = 0; i < first.getDay(); i++) g += '<button class="cell e" tabindex="-1" aria-hidden="true"></button>';
   for (let d = 1; d <= nd; d++) {
     const k = cal.y + '-' + pad(cal.m + 1) + '-' + pad(d), r = S.days[k], c = ['cell'];
-    if (k === t) c.push('today'); if (predSet.has(k) && !(r && r.level > 0)) c.push('pred');
-    if (r) { if (r.level > 0) c.push('lv' + r.level); else if (r.pain > 0) c.push('pain'); if (r.head > 0) c.push('hd'); }
+    if (k === t) c.push('today');
+    if (r && r.level > 0) c.push('act'); else if (predSet.has(k)) c.push('pred');
     g += '<button class="' + c.join(' ') + '" data-a="day" data-d="' + k + '" aria-label="' + fmtW(k) + '">' + d + '</button>';
   }
   s += '<div class="card"><div class="cal-h"><button data-a="cprev" aria-label="前の月">‹</button><b>' + cal.y + '年' + (cal.m + 1) + '月</b><button data-a="cnext" aria-label="次の月">›</button></div>' + g + '</div>' +
-    '<div class="legend"><span><i style="background:rgba(var(--blood),.35)"></i>血が少ない</span><span><i style="background:rgb(var(--blood))"></i>多い</span><span><i style="background:var(--warn)"></i>頭痛</span><span><i style="border:2px dashed rgba(var(--blood),.7)"></i>予定</span></div>' +
-    '<p class="fine">日付をタップすると、血の量・痛み・体調・頭の痛さ・メモを記録できます。</p>';
+    '<div class="legend"><span><i style="background:rgb(var(--blood))"></i>生理があった日</span><span><i style="background:var(--warn-soft);border:2px dashed var(--warn)"></i>予定日</span></div>' +
+    '<p class="fine">日付をタップすると、血の量・痛み・体調・頭の痛さ・メモを記録できます。血の量を入れた日が「生理があった日」になります。</p>';
   return s;
 }
 const nearPeriod = (d, P) => P.some((p) => diff(d, p.start) >= -3 && diff(d, p.end) <= 2);
@@ -403,7 +399,7 @@ function viewSet() {
 // ===== 日ごとのシート =====
 let ed = null;
 const WHERE = ['おでこ', 'こめかみ', '頭のてっぺん', '頭の後ろ', '首すじ', '目の奥', '頭全体', '右側', '左側'];
-const HELP = ['コンタクトにする', '寝る(ベッド)', '寝る(その他)', 'ストレッチ・マッサージ', '暗くて静かな環境', '薬', '冷やした', '温めた'];
+const HELP = ['コンタクトを外す', '寝る(ベッド)', '寝る(その他)', 'ストレッチ・マッサージ', '暗くて静かな環境', '薬', '冷やした', '温めた'];
 const dayEmpty = (r) => !r.level && !r.pain && !r.cond && !r.head && !(r.memo || '').trim();
 function openDay(d, mode) {
   const r = S.days[d] || {};
