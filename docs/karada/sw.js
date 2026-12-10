@@ -1,7 +1,7 @@
 // オフラインでも開けるようにするだけ。記録(localStorage)は一切さわらない・送らない。
 // 同じ場所の自分のファイルしかキャッシュしない(外部通信なし)。
 // 開くたびに最新のファイルを取りにいく(ネットがないときだけ、保存してある版を使う)。
-const CACHE = 'karada-log-v4';
+const CACHE = 'karada-log-v5';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

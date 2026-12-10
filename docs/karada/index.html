@@ -379,7 +379,7 @@ function viewHead() {
   let s = '<div class="card"><button class="pri blk" data-a="day" data-d="' + today() + '" data-f="head">今日の頭痛を記録</button>' +
     '<div class="row" style="margin-top:14px"><div class="grow"><div class="sub">今月</div><div class="big">' + nowM + '<span class="sub"> 日</span></div></div><div class="grow"><div class="sub">これまで</div><div class="big">' + L.length + '<span class="sub"> 日</span></div></div><div class="grow"><div class="sub">つらい日以上</div><div class="big">' + strong + '<span class="sub"> 日</span></div></div></div>';
   if (L.length && P.length) s += '<div class="note ok">頭痛の日のうち <b>' + near + '日(' + Math.round((near / L.length) * 100) + '%)</b> が、生理の前後(開始3日前〜終了2日後)でした。</div>';
-  const tw = tally(L, 'where'), th = tally(L, 'help', 'まだ良くなっていない');
+  const tw = tally(L, 'where'), th = tally(L, 'help');
   if (tw.length) s += '<p class="sub" style="margin-bottom:2px"><b>痛くなる場所</b><br>' + esc(tw.join(' / ')) + '</p>';
   if (th.length) s += '<p class="sub" style="margin-bottom:2px"><b>良くなったこと</b><br>' + esc(th.join(' / ')) + '</p>';
   s += '<p class="fine">気になる痛み(急にひどい・いつもと違う・しびれなどを伴う)は、早めに病院で相談してください。</p></div>';
@@ -403,7 +403,7 @@ function viewSet() {
 // ===== 日ごとのシート =====
 let ed = null;
 const WHERE = ['おでこ', 'こめかみ', '頭のてっぺん', '頭の後ろ', '首すじ', '目の奥', '頭全体', '右側', '左側'];
-const HELP = ['薬を飲んだ', '寝た・休んだ', '冷やした', '温めた', '水分をとった', 'ごはんを食べた', 'マッサージ・ストレッチ', '暗く静かな所にいた', '時間がたった', 'まだ良くなっていない'];
+const HELP = ['コンタクトにする', '寝る(ベッド)', '寝る(その他)', 'ストレッチ・マッサージ', '暗くて静かな環境', '薬', '冷やした', '温めた'];
 const dayEmpty = (r) => !r.level && !r.pain && !r.cond && !r.head && !(r.memo || '').trim();
 function openDay(d, mode) {
   const r = S.days[d] || {};
